@@ -12,8 +12,6 @@ Object.assign(process.env, {
   BASE_URL: "http://127.0.0.1:4041",
   DEALHUB_API_URL: "http://127.0.0.1:4042/",
   DEALHUB_INTERNAL_KEY: "internal-test-key",
-  // One person by id, one by email (case ignored).
-  SUPPORT_HUB_USER_IDS: "named1, Ej.Person@Example.test",
 });
 
 const USERS = {
@@ -40,6 +38,10 @@ http.createServer((req, res) => {
     hits.push({ method: req.method, path: u.pathname, query: Object.fromEntries(u.searchParams), headers: req.headers, body: b ? JSON.parse(b) : undefined });
     res.setHeader("Content-Type", "application/json");
     if (req.headers["x-internal-key"] !== "internal-test-key") { res.statusCode = 401; return res.end(JSON.stringify({ error: "unauthorised" })); }
+    if (req.headers["x-user-id"] === "other") {
+      res.statusCode = 403;
+      return res.end(JSON.stringify({ error: "Support Hub is not switched on in this sub-account.", reason: "support_disabled" }));
+    }
     if (u.pathname === "/api/support/steps/STEP9") {
       res.statusCode = 403;
       return res.end(JSON.stringify({ error: "STEP9 belongs to someone else. Only they, or Evergreen Junction, can change it.", code: "forbidden" }));
@@ -77,15 +79,11 @@ const last = () => hits[hits.length - 1];
 let pass = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); pass++; console.log("  ok -", msg); };
 
-// Who is offered the tools.
+// Who is offered the tools: everyone. The Deal Hub decides each call.
 const supportNames = async (user) => (await rpc(user, "tools/list")).tools.map((t) => t.name).filter((x) => x.startsWith("support_"));
 const named = await supportNames("named1");
-ok(named.length === 14, `a named user (by id) is offered all 14 Support Hub tools (${named.length})`);
-ok((await supportNames("ejuser")).length === 14, "a named user (by email, any case) is offered them too");
-ok((await supportNames("other")).length === 0, "anyone not named is offered none");
-const denied = await call("other", "support_my_steps", {});
-ok(denied.err && /Support Hub switched on/.test(denied.text), "and calling one anyway is refused here: " + denied.text);
-ok(hits.length === 0, "without reaching the Deal Hub");
+ok(named.length === 14, `every user is offered all 14 Support Hub tools (${named.length})`);
+ok((await supportNames("other")).length === 14, "with no user list on the connector");
 
 const tl = (await rpc("named1", "tools/list")).tools;
 ok(tl.find((t) => t.name === "support_my_steps").annotations.readOnlyHint === true, "reads are marked read-only");
@@ -135,8 +133,21 @@ ok(Object.keys(last().query).length === 0, "and sends no empty ones");
 await call("named1", "support_get_request", { requestId: "REQ2/../x" });
 ok(last().path === "/api/support/requests/REQ2%2F..%2Fx", "ids are encoded into the path, so one can't reach another route");
 
+// Not set up: no tools, and a call is refused here without going anywhere.
+const before = hits.length;
+const savedUrl = process.env.DEALHUB_API_URL;
+delete process.env.DEALHUB_API_URL;
+ok((await supportNames("named1")).length === 0, "without DEALHUB_API_URL nobody is offered them");
+const unset = await call("named1", "support_my_steps", {});
+ok(unset.err && /Support Hub set up/.test(unset.text) && hits.length === before, "and a call is refused here: " + unset.text);
+process.env.DEALHUB_API_URL = savedUrl;
+
 const refused = await call("named1", "support_set_step", { stepId: "STEP9", status: "Done" });
 ok(refused.err && /belongs to someone else/.test(refused.text), "the Deal Hub's refusal reaches Claude in its own words: " + refused.text);
+
+// A sub-account where Support Hub is off: the Deal Hub says so, and Claude passes it on.
+const off = await call("other", "support_overview", {});
+ok(off.err && /not switched on in this sub-account/.test(off.text), "a sub-account that is switched off is refused by the Deal Hub: " + off.text);
 
 console.log(`\n${pass} checks passed`);
 await new Promise((r) => process.stdout.write("", r));
