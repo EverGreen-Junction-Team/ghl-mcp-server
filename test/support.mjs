@@ -118,6 +118,13 @@ ok(!("locationId" in last().body), "the connection's locationId isn't passed on 
 await call("named1", "support_add_post", { requestId: "REQ2", description: "Rebuilt it, works now." });
 ok(last().path === "/api/support/requests/REQ2/posts" && last().body.description === "Rebuilt it, works now." && !("requestId" in last().body),
   "add_post -> POST /requests/REQ2/posts, the id in the path only");
+const recording = { url: "https://www.loom.com/share/abc123", name: "Screen recording of the error" };
+await call("named1", "support_add_post", { requestId: "REQ2", links: [recording, "https://drive.google.com/file/d/xyz"] });
+ok(last().path === "/api/support/requests/REQ2/posts" && last().body.links.length === 2 && last().body.links[0].name === recording.name
+  && !("description" in last().body), "add_post sends links, and may leave the words out");
+ok(!tl.find((t) => t.name === "support_add_post").inputSchema.required.includes("description"), "add_post needs no description when links are attached");
+ok(/upload it in the Support hub tab/.test(JSON.stringify(tl.find((t) => t.name === "support_report").inputSchema.properties.links)),
+  "report's links tell Claude files are uploaded in the tab");
 
 await call("named1", "support_set_step", { stepId: "STEP2", status: "Done" });
 ok(last().method === "PATCH" && last().path === "/api/support/steps/STEP2" && last().body.status === "Done", "set_step -> PATCH /steps/STEP2");
