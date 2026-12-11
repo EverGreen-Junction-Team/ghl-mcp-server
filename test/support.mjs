@@ -82,8 +82,8 @@ const ok = (cond, msg) => { assert.ok(cond, msg); pass++; console.log("  ok -", 
 // Who is offered the tools: everyone. The Deal Hub decides each call.
 const supportNames = async (user) => (await rpc(user, "tools/list")).tools.map((t) => t.name).filter((x) => x.startsWith("support_"));
 const named = await supportNames("named1");
-ok(named.length === 14, `every user is offered all 14 Support Hub tools (${named.length})`);
-ok((await supportNames("other")).length === 14, "with no user list on the connector");
+ok(named.length === 15, `every user is offered all 15 Support Hub tools (${named.length})`);
+ok((await supportNames("other")).length === 15, "with no user list on the connector");
 
 const tl = (await rpc("named1", "tools/list")).tools;
 ok(tl.find((t) => t.name === "support_my_steps").annotations.readOnlyHint === true, "reads are marked read-only");
@@ -128,6 +128,9 @@ ok(/upload it in the Support hub tab/.test(JSON.stringify(tl.find((t) => t.name 
 
 await call("named1", "support_set_step", { stepId: "STEP2", status: "Done" });
 ok(last().method === "PATCH" && last().path === "/api/support/steps/STEP2" && last().body.status === "Done", "set_step -> PATCH /steps/STEP2");
+
+await call("named1", "support_complete_request", { requestId: "REQ6" });
+ok(last().method === "POST" && last().path === "/api/support/requests/REQ6/complete", "complete_request -> POST /requests/REQ6/complete");
 
 await call("named1", "support_update_system", { systemId: "SYS3", status: "Live", addPeople: ["named1"] });
 ok(last().method === "PATCH" && last().path === "/api/support/systems/SYS3" && last().body.status === "Live", "update_system -> PATCH /systems/SYS3");
