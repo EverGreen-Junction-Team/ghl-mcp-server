@@ -57,7 +57,7 @@ Claude Code: `claude mcp add --transport http evergreen https://mcp.evergreenjun
    `oauth.write`, plus every scope in `CATALOG_SCOPES`; see "Operation catalog").
 3. **Vercel env vars:** see `.env.example` (`GHL_CLIENT_ID`, `GHL_CLIENT_SECRET`, `TOKEN_SECRET`,
    `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`; optional `BRAND_NAME`, `BRAND_LOGO_URL`,
-   `GHL_COMPANY_ID`; for Support Hub, `DEALHUB_API_URL` and `DEALHUB_INTERNAL_KEY`,
+   `GHL_COMPANY_ID`; for Support Hub and the Deal Hub tools (Operations hub, bookings ↔ jobs and deals: lib/dealhub.js), `DEALHUB_API_URL` and `DEALHUB_INTERNAL_KEY`,
    see `lib/support.js`).
 4. Deploy, then an agency admin opens `https://mcp.evergreenjunction.com/install` and chooses the
    **agency**. Install the app in every sub-account that should use it.
